@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproduz localmente os jobs do .github/workflows/ci.yml.
-# Uso: ./scripts/ci-local.sh [testes|lint|duplicacao|imagem]
+# Uso: ./scripts/ci-local.sh [testes|lint|duplicacao|diagrama|imagem]
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,11 +37,24 @@ if [[ "$ALVO" == "tudo" || "$ALVO" == "duplicacao" ]]; then
   executar duplicacao bash -c "cd '$RAIZ' && '$PY' -m pylint \$(git ls-files --cached --others --exclude-standard 'FichaAnamnese_api/app/*.py' 'FichaAnamnese_api/tests/*.py')"
 fi
 
-# No CI, o job imagem tem `needs: [testes, lint, duplicacao]`: só roda se os dois passaram.
-if [[ "$ALVO" == "tudo" && ${#FALHAS[@]} -gt 0 ]]; then
+if [[ "$ALVO" == "tudo" || "$ALVO" == "diagrama" ]]; then
+  # Mesmo script do job `diagrama` no CI; a saída vai para docs/uml/.
+  executar diagrama bash -c "PY='$PY' '$RAIZ/scripts/diagrama-uml.sh'"
+fi
+
+# No CI, o job imagem tem `needs: [testes, lint, duplicacao]`: só roda se os três
+# passaram. O job diagrama não entra nessa lista, então não bloqueia a imagem.
+BLOQUEIOS=()
+for falha in ${FALHAS[@]+"${FALHAS[@]}"}; do
+  case "$falha" in
+    testes | lint | duplicacao) BLOQUEIOS+=("$falha") ;;
+  esac
+done
+
+if [[ "$ALVO" == "tudo" && ${#BLOQUEIOS[@]} -gt 0 ]]; then
   echo ""
   echo "===> imagem"
-  echo "PULADO (depende de: ${FALHAS[*]})"
+  echo "PULADO (depende de: ${BLOQUEIOS[*]})"
 elif [[ "$ALVO" == "tudo" || "$ALVO" == "imagem" ]]; then
   executar imagem bash -c "cd '$API' && docker build -t ficha-anamnese-api:local ."
 fi
