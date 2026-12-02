@@ -38,3 +38,8 @@ Thumbs.db
 # ---- Logs e dumps locais ----
 *.log
 *.sqlite3
+
+# ---- Diagramas UML gerados ----
+# Gerados por ./scripts/diagrama-uml.sh e pelo job `diagrama` do CI,
+# que os publica como artefato do build. Não versionamos os binários.
+docs/uml/

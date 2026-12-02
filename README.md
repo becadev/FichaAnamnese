@@ -69,3 +69,40 @@ docker compose up -d --build
 python3 -m venv .venv && .venv/bin/pip install pytest
 .venv/bin/pytest FichaAnamnese_api/tests
 ```
+
+## Diagrama de classes UML
+
+O diagrama é gerado a partir do código — não há arquivo de desenho para manter
+em dia. Requer o Graphviz:
+
+```bash
+sudo apt-get install graphviz
+./scripts/diagrama-uml.sh
+```
+
+A saída vai para `docs/uml/` (ignorada pelo git):
+
+| Arquivo | Conteúdo | Ferramenta |
+| --- | --- | --- |
+| `dominio.png` | Diagrama de classes de domínio: entidades, colunas, PK/FK e associações com cardinalidade | `scripts/uml_dominio.py` |
+| `dominio.dot` | Fonte Graphviz do diagrama acima | `scripts/uml_dominio.py` |
+| `classes_dominio.png` | Diagrama estrutural das classes (inclui os schemas Pydantic e a herança) | `pyreverse` |
+| `packages_dominio.png` | Diagrama de pacotes | `pyreverse` |
+
+Opções:
+
+```bash
+./scripts/diagrama-uml.sh dominio              # só o diagrama de domínio
+./scripts/diagrama-uml.sh codigo               # só o pyreverse
+./scripts/diagrama-uml.sh --formato svg        # png (padrão), svg ou pdf
+./scripts/diagrama-uml.sh --help
+```
+
+O diagrama de domínio sai do registry do SQLAlchemy, e não da leitura estática
+do código: os relacionamentos dos modelos são anotados com forward refs em
+string (`list["FichaResposta"]`), que o pyreverse não consegue resolver em
+associações. Por isso os dois diagramas se complementam.
+
+No CI, o job **Diagrama de classes UML** roda o mesmo script e publica
+`docs/uml/` como artefato `diagrama-classes-uml` do build (retido por 30 dias),
+disponível para download na página da execução no GitHub Actions.
