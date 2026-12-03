@@ -1,9 +1,10 @@
 from datetime import date
 
+# StatusRead/TipoRead moram em app.schemas (e não em app.models, que só tem as
+# entidades do SQLAlchemy); PessoaRead mora junto dos modelos de usuário.
+from app.modules.usuario.models import PessoaRead
+from app.schemas import StatusRead, TipoRead
 from pydantic import BaseModel
-
-from FichaAnamnese_api.app.models import StatusRead, TipoRead
-from FichaAnamnese_api.app.modules.usuario.models import PessoaRead
 
 
 class FichaBase(BaseModel):
@@ -103,3 +104,39 @@ class FichaImagensCreate(FichaImagensBase):
 class FichaImagensRead(FichaImagensBase):
     id: int
     model_config = {"from_attributes": True}
+
+
+# --- Payloads de operação (não espelham tabela) ---
+class FichaUpdate(BaseModel):
+    """Patch parcial de ficha: só os campos enviados são alterados."""
+
+    servico: int | None = None
+    dt_inclusao: date | None = None
+    titulo: str | None = None
+
+
+class OrdemPergunta(BaseModel):
+    """Uma posição nova para uma pergunta, usada na reordenação em lote."""
+
+    pergunta_id: int
+    ordem: int
+
+
+class ReordenarPerguntas(BaseModel):
+    """Corpo do PUT que reordena todas as perguntas de uma ficha."""
+
+    ordens: list[OrdemPergunta]
+
+
+class ItemPreenchimento(BaseModel):
+    """Resposta a uma pergunta: texto livre ou opção escolhida, nunca os dois."""
+
+    pergunta_id: int
+    reposta_texto: str | None = None
+    resposta_opcao_id: int | None = None
+
+
+class PreencherResposta(BaseModel):
+    """Corpo do POST que preenche uma ficha de resposta de uma vez."""
+
+    itens: list[ItemPreenchimento]

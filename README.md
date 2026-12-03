@@ -66,9 +66,32 @@ docker compose up -d --build
 ## Testes
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest
-.venv/bin/pytest FichaAnamnese_api/tests
+cd FichaAnamnese_api
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q
 ```
+
+O `pytest.ini` cuida de dois detalhes: `pythonpath = .` deixa `app` importável
+(sem ele, só `python -m pytest` funciona, não o `pytest` direto), e o
+`tests/conftest.py` define uma `DATABASE_URL` de SQLite em memória, porque
+`app.database` cria o engine no import e aborta sem ela.
+
+### O que os testes não cobrem (e por quê)
+
+Não há teste que insira registro pelos endpoints. As chaves primárias são
+`BigInteger`, que o SQLAlchemy mapeia para `BIGSERIAL` no Postgres — mas no
+SQLite não vira o `rowid`, então o insert falha com
+`NOT NULL constraint failed`. Em memória ainda há um segundo problema: com o
+pool padrão, cada conexão abre um banco novo, e as tabelas criadas pelo
+`create_all` não existem para a sessão seguinte.
+
+Para cobrir o caminho com banco, duas saídas (nenhuma adotada ainda):
+
+- subir um Postgres de serviço no job de testes do CI;
+- declarar as PKs como `BigInteger().with_variant(Integer, "sqlite")`.
+
+Até lá, os testes cobrem o que roda sem banco: registro das rotas no `main.py` e
+as validações de payload, que acontecem antes de qualquer consulta.
 
 ## Diagrama de classes UML
 
