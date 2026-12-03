@@ -149,6 +149,43 @@ No CI, o job **Code smells** roda o mesmo script. Ele bloqueia o job
 **Build da imagem** (junto de *Testes*, *Lint* e *Código duplicado*): a imagem só
 é construída se o gate passar.
 
+## Qualidade do código (SonarCloud)
+
+Os gates do CI (`ruff`, `pylint`, `radon`/`xenon`) respondem passa ou não passa
+no commit atual. O [SonarCloud](https://sonarcloud.io) é o serviço externo que
+guarda o histórico: ele reanalisa o repositório e mostra bugs, vulnerabilidades,
+code smells, duplicação e *security hotspots* em um painel, com um *quality
+gate* focado no **código novo** — o que mudou desde a última análise.
+
+Painel do projeto:
+<https://sonarcloud.io/project/overview?id=becadev_FichaAnamnese>
+
+A análise usada é a **Automatic Analysis**: o SonarCloud lê o repositório direto
+do GitHub a cada push, então **não há nada no `ci.yml` nem arquivo de
+configuração a manter aqui**. A vinculação é feita uma vez pelo painel:
+
+1. Entrar no SonarCloud com a conta do GitHub e instalar o app
+   **SonarQubeCloud**, liberando o acesso a este repositório.
+2. Importar a organização `becadev` e escolher o plano **Free**.
+3. Menu **✚** > **Analyze new project** > selecionar `FichaAnamnese` >
+   **Set up** > definir o código novo > **Create project**.
+4. Deixar a *Automatic Analysis* ligada — é o padrão de quem importa um
+   repositório.
+
+Visibilidade: projetos novos nascem privados. Como o repositório é público,
+deixe o projeto público também — no plano Free, análise de projeto público é
+ilimitada e a de projeto privado é limitada a 50k linhas.
+
+### O que a análise automática não cobre
+
+- **Cobertura de teste.** Ela não lê relatório de cobertura; o painel fica sem
+  essa métrica. Para tê-la seria preciso um job no `ci.yml` rodando
+  `pytest --cov` e a action `SonarSource/sonarqube-scan-action`, com o token do
+  Sonar em um secret `SONAR_TOKEN` — e, nesse caso, a *Automatic Analysis* tem
+  que ser desligada, porque o Sonar não aceita as duas formas ao mesmo tempo.
+- **Toda branch.** No plano Free, a análise fica na branch principal e nos PRs
+  com destino nela. Branch de feature sem PR não é analisada.
+
 ## Diagrama de classes UML
 
 O diagrama é gerado a partir do código — não há arquivo de desenho para manter
