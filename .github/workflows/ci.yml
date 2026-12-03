@@ -102,6 +102,31 @@ jobs:
           PY: python
         run: ./scripts/code-smells.sh
 
+  seguranca:
+    name: Bugs de segurança (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar o Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # O bandit só lê o código (análise estática), então não precisa das
+      # dependências do projeto. Versão igual à de requirements-dev.txt.
+      - name: Instalar o bandit
+        run: pip install bandit==1.9.2
+
+      # O script fica na raiz e carrega os filtros (ver ./scripts/seguranca.sh --help).
+      # Imprime os achados das duas áreas e depois reprova se sobrar algum.
+      - name: Detectar bugs de segurança
+        working-directory: .
+        env:
+          PY: python
+        run: ./scripts/seguranca.sh
+
   diagrama:
     name: Diagrama de classes UML
     runs-on: ubuntu-latest
@@ -147,7 +172,7 @@ jobs:
   imagem:
     name: Build da imagem
     runs-on: ubuntu-latest
-    needs: [testes, lint, duplicacao, code-smells]
+    needs: [testes, lint, duplicacao, code-smells, seguranca]
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
