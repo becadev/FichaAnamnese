@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess  # chamada fixa ao `dot`, sem entrada do usuário
 import sys
@@ -162,6 +163,29 @@ def renderizar(origem: Path, formato: str) -> Path | None:
     return destino
 
 
+# `--nome` é concatenado num caminho e `--saida` decide a pasta: sem validação,
+# os dois escolhem onde o script escreve (`--nome ../../../etc/cron.d/x`). O
+# `--formato` não entra nessa conta porque o argparse já o restringe a `choices`.
+NOME_SEGURO = re.compile(r"\A[A-Za-z0-9_-]+\Z")
+
+
+def validar_nome(valor: str) -> str:
+    """Aceita `--nome` como nome de arquivo, nunca como caminho."""
+    if not NOME_SEGURO.match(valor):
+        raise argparse.ArgumentTypeError(
+            f"{valor!r} não é nome de arquivo: use letras, números, `_` e `-`"
+        )
+    return valor
+
+
+def validar_saida(valor: str) -> Path:
+    """Resolve `--saida` e exige que a pasta fique dentro do repositório."""
+    pasta = Path(valor).resolve()
+    if pasta != RAIZ and RAIZ not in pasta.parents:
+        raise argparse.ArgumentTypeError(f"{valor!r} está fora do repositório ({RAIZ})")
+    return pasta
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Gera o diagrama de classes UML do domínio (entidades do SQLAlchemy)."
@@ -174,11 +198,13 @@ def main() -> int:
     )
     parser.add_argument(
         "--saida",
+        type=validar_saida,
         default=str(RAIZ / "docs" / "uml"),
         help="Pasta onde o diagrama é escrito (padrão: docs/uml).",
     )
     parser.add_argument(
         "--nome",
+        type=validar_nome,
         default="dominio",
         help="Nome base do arquivo gerado (padrão: dominio).",
     )
@@ -189,7 +215,7 @@ def main() -> int:
         print("ERRO: nenhuma entidade mapeada encontrada.", file=sys.stderr)
         return 1
 
-    pasta = Path(args.saida)
+    pasta = args.saida
     pasta.mkdir(parents=True, exist_ok=True)
     arquivo_dot = pasta / f"{args.nome}.dot"
     arquivo_dot.write_text(gerar_dot(mappers), encoding="utf-8")
