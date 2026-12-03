@@ -8,7 +8,7 @@ SOCKET=/var/run/docker.sock
 # não dá para fixá-lo no Dockerfile. Alinhar aqui é o que permite ao usuário
 # falar com o daemon do host sem sudo. Vale a partir do próximo shell — os
 # terminais do VS Code abrem depois deste script, então já pegam o grupo.
-if [ -S "$SOCKET" ]; then
+if [[ -S "$SOCKET" ]]; then
   sock_gid="$(stat -c '%g' "$SOCKET")"
   if ! getent group "$sock_gid" >/dev/null; then
     sudo groupadd --gid "$sock_gid" docker-host

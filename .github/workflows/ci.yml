@@ -42,13 +42,17 @@ jobs:
       - name: Checkout código
         uses: actions/checkout@v4
 
+      # A ruff-action é de terceiro e `@v3` é tag móvel: quem controla o repositório
+      # pode reapontá-la para outro commit, e o CI passaria a rodar outro código
+      # com acesso ao checkout. O SHA fixa o que roda; a tag fica no comentário
+      # para dar legibilidade. Atualizar é trocar o SHA de propósito.
       - name: Verificar formatação (Ruff)
-        uses: astral-sh/ruff-action@v3
+        uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
         with:
           args: "format --check"
 
       - name: Rodar Ruff Linter
-        uses: astral-sh/ruff-action@v3
+        uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
         with:
           args: "check"
   duplicacao:
