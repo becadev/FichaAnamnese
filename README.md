@@ -93,6 +93,62 @@ Para cobrir o caminho com banco, duas saídas (nenhuma adotada ainda):
 Até lá, os testes cobrem o que roda sem banco: registro das rotas no `main.py` e
 as validações de payload, que acontecem antes de qualquer consulta.
 
+## Code smells
+
+A detecção é por **métricas**, calculadas a partir do código — não há lista de
+smells para manter à mão. Duas ferramentas, instaladas por
+`requirements-dev.txt`:
+
+| Ferramenta | Papel |
+| --- | --- |
+| `radon` | calcula as métricas e imprime o relatório |
+| `xenon` | converte as notas do `radon` em código de saída, para o CI reprovar |
+
+Duas métricas:
+
+- **Complexidade ciclomática (CC)**, por função/método/classe — quantos caminhos
+  de execução o bloco tem. CC alta é o smell de *método longo / cheio de `if`*.
+- **Índice de manutenibilidade (MI)**, por arquivo — métrica composta (volume de
+  Halstead, CC, linhas e comentários). MI baixo é o smell de *arquivo difícil de
+  mexer*.
+
+Escalas de nota do `radon` (A é o melhor):
+
+| Métrica | A | B | C | D | E | F |
+| --- | --- | --- | --- | --- | --- | --- |
+| CC (por bloco) | 1-5 | 6-10 | 11-20 | 21-30 | 31-40 | 41+ |
+| MI (por arquivo) | 100-20 | 19-10 | 9-0 | — | — | — |
+
+Rodando:
+
+```bash
+./scripts/code-smells.sh              # relatório e depois o gate (padrão)
+./scripts/code-smells.sh relatorio    # só as métricas, sem reprovar
+./scripts/code-smells.sh gate         # só os limiares
+./scripts/code-smells.sh --help
+```
+
+O gate analisa `FichaAnamnese_api/app` e `FichaAnamnese_api/tests`, e reprova
+quando algum destes limiares é estourado:
+
+| Variável | Padrão | Significado |
+| --- | --- | --- |
+| `CC_BLOCO` | `B` | nenhum bloco acima da nota B (CC > 10 reprova) |
+| `CC_MODULO` | `A` | média de CC de cada arquivo tem que ficar em A |
+| `CC_MEDIA` | `A` | média de CC do projeto inteiro tem que ficar em A |
+| `MI_MINIMO` | `B` | nenhum arquivo em B ou pior (MI < 20 reprova) |
+
+Os limiares são variáveis de ambiente, úteis para apertar o critério sem mexer
+no script:
+
+```bash
+CC_BLOCO=A ./scripts/code-smells.sh gate
+```
+
+No CI, o job **Code smells** roda o mesmo script. Ele bloqueia o job
+**Build da imagem** (junto de *Testes*, *Lint* e *Código duplicado*): a imagem só
+é construída se o gate passar.
+
 ## Diagrama de classes UML
 
 O diagrama é gerado a partir do código — não há arquivo de desenho para manter
