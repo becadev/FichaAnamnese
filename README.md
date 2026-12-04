@@ -149,6 +149,103 @@ No CI, o job **Code smells** roda o mesmo script. Ele bloqueia o job
 **Build da imagem** (junto de *Testes*, *Lint* e *Código duplicado*): a imagem só
 é construída se o gate passar.
 
+## Bugs de segurança (SAST)
+
+A análise estática de segurança é feita pelo [`bandit`](https://bandit.readthedocs.io),
+instalado por `requirements-dev.txt`. Ele percorre a AST de cada arquivo `.py` e
+aplica regras com id próprio (`B1xx`-`B7xx`), cada uma ligada a uma
+[CWE](https://cwe.mitre.org) — ou seja, encontra o bug no código, antes de
+qualquer execução.
+
+Exemplos do que ele pega e o Ruff não procura:
+
+| Regra | Bug | CWE |
+| --- | --- | --- |
+| `B602` | `subprocess` com `shell=True` | CWE-78 (command injection) |
+| `B608` | SQL montado por concatenação de string | CWE-89 (SQL injection) |
+| `B105`-`B107` | senha ou token embutido no código | CWE-259 |
+| `B501` | requisição TLS com `verify=False` | CWE-295 |
+| `B324` | hash fraco (MD5, SHA-1) para senha | CWE-327 |
+| `B506` | `yaml.load` sem `SafeLoader` | CWE-20 |
+| `B307` | `eval` em entrada | CWE-78 |
+
+Cada ferramenta do CI cobre uma classe de problema diferente:
+
+| Ferramenta | O que procura |
+| --- | --- |
+| `ruff check` (famílias `F` e `B`) | bugs prováveis, imports e variáveis mortos |
+| `bandit` | **bugs de segurança** |
+| `radon`/`xenon` | code smells por métricas |
+| `pylint` | código duplicado |
+
+Rodando:
+
+```bash
+./scripts/seguranca.sh              # relatório e depois o gate (padrão)
+./scripts/seguranca.sh relatorio    # só os achados, sem reprovar
+./scripts/seguranca.sh gate         # só o gate
+./scripts/seguranca.sh --help
+```
+
+### Duas áreas, dois critérios
+
+O gate roda em duas passadas, porque o risco não é o mesmo nos dois lugares:
+
+- **produção** (`FichaAnamnese_api/app`) — nenhum achado é aceito e nenhuma
+  regra é desligada. É o código que vai para a imagem Docker e atende
+  requisição. Hoje está limpo.
+- **auxiliar** (`FichaAnamnese_api/tests` e `scripts`) — igual, menos as regras
+  de `SKIPS_AUXILIAR`, que aqui só apontariam o jeito certo de chamar programa
+  externo:
+
+| Regra | Por que é dispensada na área auxiliar |
+| --- | --- |
+| `B101` `assert_used` | `assert` é a API do pytest. O aviso existe porque `python -O` descarta asserts, e teste nunca roda otimizado |
+| `B404` `import subprocess` | avisa do import em si, não de um uso perigoso |
+| `B603` `subprocess_without_shell_equals_true` | dispara em toda chamada feita com lista de argumentos — que é justamente a forma segura. A regra que importa, a `B602` (`shell=True`), fica ligada |
+| `B607` `start_process_with_partial_path` | `git` e `docker` chamados pelo nome nos testes |
+
+Filtros e dispensas são variáveis de ambiente, úteis para apertar o critério sem
+mexer no script:
+
+| Variável | Padrão | Significado |
+| --- | --- | --- |
+| `SEVERIDADE` | `low` | reprova a partir desta severidade (`all`/`low`/`medium`/`high`) |
+| `CONFIANCA` | `low` | reprova a partir desta confiança |
+| `SKIPS_AUXILIAR` | `B101,B404,B603,B607` | regras dispensadas na área auxiliar |
+
+```bash
+SKIPS_AUXILIAR=B101 ./scripts/seguranca.sh gate   # só o assert do pytest dispensado
+```
+
+Uma exceção pontual se marca no próprio código, com `# nosec BXXX` e o motivo ao
+lado — assim a dispensa aparece na revisão, em vez de sumir numa regra desligada
+para o projeto todo.
+
+No CI, o job **Bugs de segurança (SAST)** roda o mesmo script e bloqueia o job
+**Build da imagem** (junto de *Testes*, *Lint*, *Código duplicado* e *Code
+smells*): a imagem só é construída se o gate passar.
+
+### Limitações conhecidas
+
+- **Nomes em português.** As regras `B105`-`B107` (senha embutida) decidem pelo
+  nome da variável, e a lista de palavras é fixa e em inglês (`password`,
+  `pass`, `pwd`, `secret`, `token`) — não é configurável. `SENHA = "..."` passa
+  batido. O que cobre esse risco aqui é o `tests/test_secrets_hygiene.py`, que
+  varre os arquivos versionados procurando credencial literal.
+- **Vulnerabilidade em dependência não é bug no código.** O `bandit` analisa o
+  código deste repositório, não os pacotes instalados. Para as dependências há o
+  `pip-audit` (em `requirements.txt`), que consulta bases de CVE:
+
+  ```bash
+  cd FichaAnamnese_api
+  pip-audit -r requirements.txt -r requirements-dev.txt
+  ```
+
+  Ele **não** está no CI: hoje acusa vulnerabilidade em dependência transitiva
+  (`starlette`, `ecdsa`, `dnspython`), e ligar o gate antes de atualizar as
+  versões deixaria o pipeline vermelho por motivo alheio ao código.
+
 ## Qualidade do código (SonarCloud)
 
 Os gates do CI (`ruff`, `pylint`, `radon`/`xenon`) respondem passa ou não passa

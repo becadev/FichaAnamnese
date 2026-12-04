@@ -146,7 +146,11 @@ def gerar_dot(mappers) -> str:
 
 def renderizar(origem: Path, formato: str) -> Path | None:
     """Converte o .dot em imagem. Devolve None se o Graphviz não estiver instalado."""
-    if shutil.which("dot") is None:
+    # O `which` resolve o caminho absoluto. Chamar só "dot" deixaria o PATH do
+    # processo escolher o binário (bandit B607); com o caminho resolvido, o que
+    # roda é o que o `which` achou.
+    dot = shutil.which("dot")
+    if dot is None:
         print(
             "AVISO: Graphviz (`dot`) não encontrado — só o .dot foi gerado.\n"
             "       Instale com: sudo apt-get install graphviz",
@@ -155,9 +159,11 @@ def renderizar(origem: Path, formato: str) -> Path | None:
         return None
 
     destino = origem.with_suffix(f".{formato}")
-    # Comando fixo, com caminhos montados pelo próprio script.
+    # Lista de argumentos (não string) e sem shell=True: nada é reinterpretado
+    # por um shell. Os caminhos vêm do próprio script e o `formato` já passou
+    # pelo `choices` do argparse.
     subprocess.run(
-        ["dot", f"-T{formato}", str(origem), "-o", str(destino)],
+        [dot, f"-T{formato}", str(origem), "-o", str(destino)],
         check=True,
     )
     return destino

@@ -21,3 +21,9 @@ pylint==4.1.3
 # transforma as notas do radon em código de saída, para o CI reprovar.
 radon==6.0.1
 xenon==0.9.3
+
+# Análise estática de bugs de segurança (SAST) do código Python.
+# Percorre a AST e aplica regras com id próprio (B1xx-B7xx), cada uma ligada a
+# uma CWE: `shell=True`, SQL por concatenação, senha embutida, hash fraco,
+# `verify=False`, `eval`. Gate e limiares em scripts/seguranca.sh.
+bandit==1.9.2
